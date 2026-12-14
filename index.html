@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Go Arrow</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Patrick+Hand&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FAF6EB;
+            color: #102568;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+        .font-hand {
+            font-family: 'Patrick Hand', cursive, sans-serif;
+        }
+        /* Classic Ruled Notebook Paper Texture */
+        .khata-paper {
+            background-color: #FAF6EB;
+            background-image: 
+                radial-gradient(rgba(175, 160, 125, 0.14) 1px, transparent 0),
+                radial-gradient(rgba(155, 140, 105, 0.09) 1px, transparent 0);
+            background-size: 26px 26px;
+            background-position: 0 0, 13px 13px;
+        }
+        .khata-card {
+            background-color: #FDFBF3;
+            border: 1.5px solid #D4CAB0;
+            box-shadow: 0 14px 34px -6px rgba(16, 37, 104, 0.16), 0 4px 10px -2px rgba(16, 37, 104, 0.06);
+        }
+        @keyframes heartBreak {
+            0% { transform: scale(1); }
+            30% { transform: scale(1.35) rotate(-12deg); }
+            60% { transform: scale(0.85) rotate(10deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+        .heart-shake {
+            animation: heartBreak 0.4s ease-in-out;
+        }
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.92) translateY(8px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-pop {
+            animation: popIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        .btn-press {
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease, background-color 0.15s ease;
+        }
+        .btn-press:active:not(:disabled) {
+            transform: scale(0.93);
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+        /* Custom subtle scrollbar for expanding level grid */
+        .level-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .level-scroll::-webkit-scrollbar-track {
+            background: rgba(212, 202, 176, 0.25);
+            border-radius: 999px;
+        }
+        .level-scroll::-webkit-scrollbar-thumb {
+            background: rgba(16, 37, 104, 0.28);
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col justify-between khata-paper relative">
+
+    <!-- Full-Screen Ruled Notebook Lines & Double Red Margin Canvas -->
+    <canvas id="bgPaperCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
+
+    <!-- Top Header Bar -->
+    <header class="w-full max-w-lg mx-auto px-4 pt-3 pb-1.5 flex flex-col gap-2 z-10">
+        <div class="flex items-center justify-between">
+            <!-- Left: Levels Menu Button -->
+            <button id="btn-open-levels" title="Level Menu" class="btn-press h-10 px-3.5 rounded-xl bg-[#FDFBF3]/95 hover:bg-[#F3ECDA] flex items-center gap-1.5 text-[#102568] shadow-xs border border-[#D4CAB0] font-bold text-xs">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-[#C83232]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+                    <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                    <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+                    <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+                </svg>
+                <span>Levels</span>
+            </button>
+
+            <!-- Center: Brand Title & Interactive Level Badge -->
+            <button id="btn-level-badge" title="Select Level" class="btn-press flex flex-col items-center px-3 py-0.5 rounded-xl hover:bg-[#102568]/5">
+                <span class="text-[10px] font-black uppercase tracking-widest text-[#C83232]">
+                    Go Arrow
+                </span>
+                <div class="text-xl sm:text-2xl font-black tracking-tight text-[#102568] leading-tight flex items-center gap-1.5">
+                    <span id="level-label">Level</span>
+                    <span id="level-display" class="text-[#1D4ED8]">1</span>
+                </div>
+            </button>
+
+            <!-- Right: Sound Toggle -->
+            <button id="btn-sound" title="Toggle Sound" class="btn-press w-10 h-10 rounded-xl bg-[#FDFBF3]/95 hover:bg-[#F3ECDA] flex items-center justify-center text-[#102568] shadow-xs border border-[#D4CAB0]">
+                <svg id="icon-sound-on" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                </svg>
+                <svg id="icon-sound-off" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 hidden text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    <line x1="23" y1="9" x2="17" y2="15"/>
+                    <line x1="17" y1="9" x2="23" y2="15"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Sub-bar: Arrows Counter, Combo Streak Badge & 3 Hearts -->
+        <div class="flex items-center justify-between bg-[#FDFBF3]/92 backdrop-blur-xs border border-[#D4CAB0] rounded-2xl px-3.5 py-2 shadow-xs">
+            <!-- Arrows Remaining Pill -->
+            <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-lg bg-[#102568] text-[#FDFBF3] flex items-center justify-center shadow-xs">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="5" y1="12" x2="19" y2="12"/>
+                        <polyline points="12 5 19 12 12 19"/>
+                    </svg>
+                </div>
+                <div class="flex flex-col leading-none">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Arrows</span>
+                    <span id="arrows-left" class="text-sm font-extrabold text-[#102568] mt-0.5">0 / 0</span>
+                </div>
+            </div>
+
+            <!-- Combo Streak Badge -->
+            <div id="combo-badge" class="opacity-0 transition-opacity duration-200 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-900 text-xs font-extrabold">
+                2x Combo!
+            </div>
+
+            <!-- 3 Red-Ink Hearts -->
+            <div id="hearts-container" class="flex items-center gap-1.5">
+                <!-- Rendered dynamically -->
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Interactive Notebook Puzzle Board -->
+    <main id="canvas-wrapper" class="relative flex-1 w-full max-w-lg mx-auto flex items-center justify-center px-3 py-1 overflow-hidden z-10">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Toast Feedback Banner -->
+        <div id="toast-msg" class="pointer-events-none opacity-0 transition-opacity duration-200 absolute top-2 left-1/2 -translate-x-1/2 bg-[#102568]/95 text-[#FDFBF3] text-xs font-bold px-4 py-1.5 rounded-full shadow-md whitespace-nowrap border border-white/15">
+            Path blocked!
+        </div>
+    </main>
+
+    <!-- Bottom Controls Bar: Undo, Hint, Restart -->
+    <footer class="w-full max-w-lg mx-auto px-4 pb-5 pt-1.5 flex items-center justify-between gap-2 z-10">
+        <!-- Undo Button -->
+        <button id="btn-undo" disabled title="Undo Last Move" class="btn-press flex-1 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 bg-[#FDFBF3] hover:bg-[#F3ECDA] text-[#102568] border-2 border-[#D4CAB0] py-2.5 px-3 rounded-2xl shadow-xs font-bold text-xs sm:text-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 14 4 9l5-5"/>
+                <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/>
+            </svg>
+            <span>Undo</span>
+        </button>
+
+        <!-- Hint Button -->
+        <button id="btn-hint" title="Highlight a Free Arrow" class="btn-press flex-1 flex items-center justify-center gap-1.5 bg-[#1D4ED8]/10 hover:bg-[#1D4ED8]/20 text-[#102568] border-2 border-[#1D4ED8]/35 py-2.5 px-3 rounded-2xl shadow-xs font-bold text-xs sm:text-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-[#1D4ED8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
+                <path d="M9 18h6"/>
+                <path d="M10 22h4"/>
+            </svg>
+            <span>Hint</span>
+        </button>
+
+        <!-- Restart Button -->
+        <button id="btn-restart" title="Restart Level" class="btn-press flex-1 flex items-center justify-center gap-1.5 bg-[#FDFBF3] hover:bg-[#F3ECDA] text-[#102568] border-2 border-[#D4CAB0] py-2.5 px-3 rounded-2xl shadow-xs font-bold text-xs sm:text-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-[#C83232]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                <path d="M3 3v5h5"/>
+            </svg>
+            <span>Restart</span>
+        </button>
+    </footer>
+
+    <!-- START & PROGRESSIVE LEVEL SELECTOR MODAL -->
+    <div id="modal-start" class="fixed inset-0 bg-[#102568]/45 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="khata-card animate-pop rounded-3xl max-w-md w-full p-6 sm:p-7 relative overflow-hidden">
+            <!-- Double Red Vertical Margin Lines inside Modal Card -->
+            <div class="absolute top-0 bottom-0 left-5 w-[1.5px] bg-[#C83232]/40 pointer-events-none"></div>
+            <div class="absolute top-0 bottom-0 left-6 w-[1px] bg-[#C83232]/25 pointer-events-none"></div>
+
+            <div class="pl-4">
+                <!-- Notebook Header Strip -->
+                <div class="flex items-center justify-end mb-1">
+                    <span class="font-hand text-sm text-[#475569] border border-[#D4CAB0] px-2.5 py-0.5 rounded-md bg-[#FAF6EB]">
+                        Best: <strong id="modal-unlocked-stat" class="text-[#102568]">Level 1</strong>
+                    </span>
+                </div>
+
+                <!-- Game Title & Subtitle -->
+                <h2 class="text-3xl sm:text-4xl font-black text-[#102568] tracking-tight mt-1">
+                    Go Arrow
+                </h2>
+                <p class="text-xs sm:text-sm text-[#475569] font-medium mt-0.5">
+                    Tap arrows in the right order to clear the page
+                </p>
+
+                <!-- Primary Play Button (Resumes Highest Unlocked Level) -->
+                <button id="btn-play-main" class="btn-press mt-4 w-full py-3.5 rounded-2xl bg-[#102568] hover:bg-[#19368F] text-[#FDFBF3] font-extrabold text-base sm:text-lg shadow-lg shadow-[#102568]/25 flex items-center justify-center gap-2.5 border border-[#2547AD]">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                        <polygon points="5 3 19 12 5 21 5 3"/>
+                    </svg>
+                    <span>Play (Level <span id="play-btn-level">1</span>)</span>
+                </button>
+
+                <!-- Dynamic Progressive Level Grid (1..10 -> expands +3 ahead -> ... -> ∞) -->
+                <div class="mt-5 pt-4 border-t border-dashed border-[#C9BFA4]">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-[#102568]">
+                            Select Level
+                        </span>
+                    </div>
+
+                    <div id="level-grid" class="grid grid-cols-4 gap-2 max-h-56 overflow-y-auto pr-1 level-scroll">
+                        <!-- Dynamically populated via JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Level Complete Modal -->
+    <div id="modal-win" class="hidden fixed inset-0 bg-[#102568]/45 backdrop-blur-xs z-50 flex items-center justify-center p-5">
+        <div class="khata-card animate-pop rounded-3xl max-w-sm w-full p-7 text-center relative">
+            <div class="w-16 h-16 rounded-2xl bg-[#1D4ED8]/10 text-[#1D4ED8] border border-[#1D4ED8]/25 mx-auto flex items-center justify-center mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"/>
+                </svg>
+            </div>
+            <h2 class="text-2xl font-black text-[#102568]">Page Cleared!</h2>
+            <p class="text-[#475569] text-sm font-medium mt-1.5">Every arrow escaped cleanly without a single tangle.</p>
+            <div class="mt-6 flex flex-col gap-2.5">
+                <button id="btn-next-level" class="btn-press w-full py-3.5 rounded-2xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-base shadow-lg shadow-blue-600/25">
+                    Next Level (<span id="next-level-num">2</span>) →
+                </button>
+                <button id="btn-win-levels" class="btn-press w-full py-2.5 rounded-xl bg-transparent hover:bg-[#F2EBD7] text-[#475569] font-bold text-xs">
+                    Back to Levels
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Out of Hearts Modal -->
+    <div id="modal-lose" class="hidden fixed inset-0 bg-[#102568]/45 backdrop-blur-xs z-50 flex items-center justify-center p-5">
+        <div class="khata-card animate-pop rounded-3xl max-w-sm w-full p-7 text-center relative">
+            <div class="w-16 h-16 rounded-2xl bg-[#C83232]/10 text-[#C83232] border border-[#C83232]/25 mx-auto flex items-center justify-center mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-9 h-9" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>
+            </div>
+            <h2 class="text-2xl font-black text-[#102568]">Out of Hearts!</h2>
+            <p class="text-[#475569] text-sm font-medium mt-1.5">You ran out of hearts from blocked arrows.</p>
+            <div class="mt-6 flex flex-col gap-2.5">
+                <button id="btn-retry-level" class="btn-press w-full py-3.5 rounded-2xl bg-[#102568] hover:bg-[#19368F] text-[#FDFBF3] font-extrabold text-base shadow-lg">
+                    Retry Level
+                </button>
+                <button id="btn-lose-levels" class="btn-press w-full py-2.5 rounded-xl bg-transparent hover:bg-[#F2EBD7] text-[#475569] font-bold text-xs">
+                    Levels
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * GO ARROW — Classic Ruled Notebook Edition
+         * - 100% English UI & Notebook Aesthetics (#FAF6EB paper, double red margins, blue rules)
+         * - Dynamic Progressive Level List: maxDisplay = Math.max(10, highestUnlocked + 3) + '...' + '∞'
+         * - Seeded PRNG per level for deterministic replayability + random seed for Infinity mode
+         * - Topological Peeling Solver ensuring 100% solvable puzzles
+         */
+
+        // --- Seeded PRNG (Mulberry32) ---
+        function createSeededRandom(seed) {
+            let a = seed >>> 0;
+            return function () {
+                a |= 0;
+                a = (a + 0x6D2B79F5) | 0;
+                let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        function shuffleWithRng(arr, rng) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(rng() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        // --- Classic Ruled Notebook Background Renderer ---
+        function drawRuledNotebookBackground() {
+            const canvas = document.getElementById('bgPaperCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+
+            canvas.width = w * dpr;
+            canvas.height = h * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, w, h);
+
+            const isMobile = w < 640;
+            const leftMarginX = isMobile ? 34 : Math.max(54, Math.floor((w - 560) / 2) + 28);
+            const topMarginY = isMobile ? 96 : 104;
+            const lineSpacing = isMobile ? 28 : 32;
+
+            // 1. Light Blue Horizontal Ruled Lines across the entire page
+            ctx.strokeStyle = 'rgba(116, 152, 198, 0.36)';
+            ctx.lineWidth = 1;
+            for (let y = topMarginY + lineSpacing; y < h; y += lineSpacing) {
+                ctx.beginPath();
+                ctx.moveTo(0, y + 0.5);
+                ctx.lineTo(w, y + 0.5);
+                ctx.stroke();
+            }
+
+            // 2. Red Horizontal Header Margin Line near the top
+            ctx.strokeStyle = 'rgba(205, 58, 68, 0.58)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(0, topMarginY);
+            ctx.lineTo(w, topMarginY);
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(205, 58, 68, 0.32)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, topMarginY + 3.5);
+            ctx.lineTo(w, topMarginY + 3.5);
+            ctx.stroke();
+
+            // 3. Double Red Vertical Margin Lines on the left
+            ctx.strokeStyle = 'rgba(205, 58, 68, 0.58)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(leftMarginX, 0);
+            ctx.lineTo(leftMarginX, h);
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(205, 58, 68, 0.32)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(leftMarginX + 3.5, 0);
+            ctx.lineTo(leftMarginX + 3.5, h);
+            ctx.stroke();
+
+            // 4. Subtle Notebook Binding Punched Holes on far left (tablet/desktop)
+            if (w >= 480) {
+                const holeX = Math.max(14, leftMarginX * 0.38);
+                const holePositions = [h * 0.22, h * 0.5, h * 0.78];
+                for (const hy of holePositions) {
+                    ctx.save();
+                    ctx.fillStyle = '#E6DEC6';
+                    ctx.beginPath();
+                    ctx.arc(holeX, hy, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = 'rgba(160, 145, 110, 0.45)';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+
+            // 5. Small English "Date / Page" Notebook Stamp Box in Top Right Corner
+            if (w >= 360) {
+                const boxW = 78;
+                const boxH = 34;
+                const boxX = Math.min(w - boxW - 14, leftMarginX + Math.min(w - leftMarginX - boxW - 14, 460));
+                const boxY = topMarginY + 8;
+
+                ctx.save();
+                ctx.strokeStyle = 'rgba(205, 58, 68, 0.45)';
+                ctx.fillStyle = 'rgba(253, 251, 243, 0.72)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.roundRect(boxX, boxY, boxW, boxH, 4);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(boxX, boxY + boxH / 2);
+                ctx.lineTo(boxX + boxW, boxY + boxH / 2);
+                ctx.stroke();
+
+                ctx.fillStyle = 'rgba(205, 58, 68, 0.72)';
+                ctx.font = '700 9px "Inter", sans-serif';
+                ctx.fillText('Date:', boxX + 6, boxY + 12);
+                ctx.fillText('Page:', boxX + 6, boxY + 28);
+                ctx.restore();
+            }
+        }
+
+        // --- Synthesized Web Audio Sound Effects ---
+        class SoundFX {
+            constructor() {
+                const savedSound = localStorage.getItem('go_arrow_sound');
+                this.enabled = savedSound !== 'off';
+                this.ctx = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            playSwishPop(comboIndex = 0) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                const baseFreq = 360 + Math.min(comboIndex, 10) * 34;
+                osc.frequency.setValueAtTime(baseFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.9, now + 0.16);
+
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.19);
+            }
+            playThud() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(170, now);
+                osc.frequency.exponentialRampToValueAtTime(60, now + 0.19);
+
+                gain.gain.setValueAtTime(0.24, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.22);
+            }
+            playWin() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + idx * 0.08;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.36);
+                });
+            }
+            playClick() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.setValueAtTime(880, now + 0.06);
+                gain.gain.setValueAtTime(0.11, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.21);
+            }
+        }
+
+        const sfx = new SoundFX();
+
+        // --- Directions ---
+        const DIRS = [
+            { name: 'UP', dx: 0, dy: -1 },
+            { name: 'DOWN', dx: 0, dy: 1 },
+            { name: 'LEFT', dx: -1, dy: 0 },
+            { name: 'RIGHT', dx: 1, dy: 0 }
+        ];
+
+        // --- 100% Solvable Winding Arrow Puzzle Generator ---
+        class ArrowPuzzleGenerator {
+            static isArrowClear(arrow, gridW, gridH, occupiedMap) {
+                const head = arrow.cells[arrow.cells.length - 1];
+                let cx = head.x + arrow.dir.dx;
+                let cy = head.y + arrow.dir.dy;
+                while (cx >= 0 && cx < gridW && cy >= 0 && cy < gridH) {
+                    const occupantId = occupiedMap.get(`${cx},${cy}`);
+                    if (occupantId !== undefined && occupantId !== arrow.id) {
+                        return false;
+                    }
+                    cx += arrow.dir.dx;
+                    cy += arrow.dir.dy;
+                }
+                return true;
+            }
+
+            /**
+             * Topological Peeling Solver:
+             * Proves that every single arrow can be sequentially peeled off the board without deadlocks.
+             */
+            static verifySolvable(arrows, gridW, gridH) {
+                const remaining = new Map();
+                const occupied = new Map();
+                for (const arrow of arrows) {
+                    remaining.set(arrow.id, arrow);
+                    for (const c of arrow.cells) {
+                        occupied.set(`${c.x},${c.y}`, arrow.id);
+                    }
+                }
+
+                let progress = true;
+                while (progress && remaining.size > 0) {
+                    progress = false;
+                    for (const [id, arrow] of remaining.entries()) {
+                        if (this.isArrowClear(arrow, gridW, gridH, occupied)) {
+                            for (const c of arrow.cells) {
+                                occupied.delete(`${c.x},${c.y}`);
+                            }
+                            remaining.delete(id);
+                            progress = true;
+                            break;
+                        }
+                    }
+                }
+                return remaining.size === 0;
+            }
+
+            static generate(level, isInfinityMode = false) {
+                // Difficulty scales smoothly from 5x5 up to dense 10x10+ grids
+                let gridW, gridH, minLen, maxLen, targetCoverage;
+                if (isInfinityMode) {
+                    gridW = 10; gridH = 10; minLen = 3; maxLen = 9; targetCoverage = 0.89;
+                } else if (level <= 2) {
+                    gridW = 5; gridH = 5; minLen = 2; maxLen = 4; targetCoverage = 0.74;
+                } else if (level <= 4) {
+                    gridW = 6; gridH = 6; minLen = 2; maxLen = 5; targetCoverage = 0.78;
+                } else if (level <= 7) {
+                    gridW = 7; gridH = 7; minLen = 3; maxLen = 6; targetCoverage = 0.82;
+                } else if (level <= 10) {
+                    gridW = 8; gridH = 8; minLen = 3; maxLen = 7; targetCoverage = 0.85;
+                } else if (level <= 15) {
+                    gridW = 9; gridH = 9; minLen = 3; maxLen = 8; targetCoverage = 0.87;
+                } else {
+                    gridW = 10; gridH = 10; minLen = 3; maxLen = 9; targetCoverage = 0.89;
+                }
+
+                // Deterministic seed per level so replaying a level gives the exact same board; random seed for ∞ mode
+                const baseSeed = isInfinityMode
+                    ? Math.floor(Math.random() * 1e9)
+                    : (level * 2654435761) ^ 0x9E3779B9;
+
+                const totalCells = gridW * gridH;
+                const desiredCells = Math.floor(totalCells * targetCoverage);
+
+                let bestArrows = [];
+
+                for (let attempt = 0; attempt < 22; attempt++) {
+                    const rng = createSeededRandom(baseSeed + attempt * 7919);
+                    const arrows = [];
+                    const occupied = new Map();
+                    let nextId = 1;
+                    let usedCells = 0;
+
+                    const allCoords = [];
+                    for (let y = 0; y < gridH; y++) {
+                        for (let x = 0; x < gridW; x++) {
+                            allCoords.push({ x, y });
+                        }
+                    }
+
+                    let stagnation = 0;
+                    while (usedCells < desiredCells && stagnation < 65) {
+                        const candidates = shuffleWithRng(allCoords, rng).filter(c => !occupied.has(`${c.x},${c.y}`));
+                        if (candidates.length === 0) break;
+
+                        let placedThisRound = false;
+
+                        for (const start of candidates) {
+                            const targetLength = Math.floor(rng() * (maxLen - minLen + 1)) + minLen;
+                            const cells = [{ x: start.x, y: start.y }];
+                            const tempSet = new Set([`${start.x},${start.y}`]);
+
+                            let lastDir = null;
+                            while (cells.length < targetLength) {
+                                const curr = cells[cells.length - 1];
+                                const dirsShuffled = shuffleWithRng(DIRS, rng);
+                                if (lastDir && rng() < 0.48) {
+                                    dirsShuffled.sort((a, b) => (a.dx === lastDir.dx && a.dy === lastDir.dy ? 1 : -1));
+                                }
+
+                                let extended = false;
+                                for (const d of dirsShuffled) {
+                                    const nx = curr.x + d.dx;
+                                    const ny = curr.y + d.dy;
+                                    const key = `${nx},${ny}`;
+                                    if (nx >= 0 && nx < gridW && ny >= 0 && ny < gridH && !occupied.has(key) && !tempSet.has(key)) {
+                                        cells.push({ x: nx, y: ny });
+                                        tempSet.add(key);
+                                        lastDir = d;
+                                        extended = true;
+                                        break;
+                                    }
+                                }
+                                if (!extended) break;
+                            }
+
+                            if (cells.length < 2) continue;
+
+                            const head = cells[cells.length - 1];
+                            const prev = cells[cells.length - 2];
+                            const headDir = DIRS.find(d => d.dx === (head.x - prev.x) && d.dy === (head.y - prev.y));
+
+                            const frontX = head.x + headDir.dx;
+                            const frontY = head.y + headDir.dy;
+                            if (tempSet.has(`${frontX},${frontY}`)) continue;
+
+                            const candidateArrow = {
+                                id: nextId,
+                                cells,
+                                dir: headDir
+                            };
+
+                            const testArrows = [...arrows, candidateArrow];
+                            if (this.verifySolvable(testArrows, gridW, gridH)) {
+                                arrows.push(candidateArrow);
+                                for (const c of cells) {
+                                    occupied.set(`${c.x},${c.y}`, nextId);
+                                }
+                                nextId++;
+                                usedCells += cells.length;
+                                placedThisRound = true;
+                                break;
+                            }
+                        }
+
+                        if (!placedThisRound) {
+                            stagnation++;
+                        } else {
+                            stagnation = 0;
+                        }
+                    }
+
+                    // Fill remaining 2-cell gaps if solvable
+                    const remainingEmpty = shuffleWithRng(allCoords, rng).filter(c => !occupied.has(`${c.x},${c.y}`));
+                    for (const c1 of remainingEmpty) {
+                        if (occupied.has(`${c1.x},${c1.y}`)) continue;
+                        for (const d of shuffleWithRng(DIRS, rng)) {
+                            const c2 = { x: c1.x + d.dx, y: c1.y + d.dy };
+                            if (c2.x >= 0 && c2.x < gridW && c2.y >= 0 && c2.y < gridH && !occupied.has(`${c2.x},${c2.y}`)) {
+                                const candidateArrow = {
+                                    id: nextId,
+                                    cells: [c1, c2],
+                                    dir: d
+                                };
+                                const testArrows = [...arrows, candidateArrow];
+                                if (this.verifySolvable(testArrows, gridW, gridH)) {
+                                    arrows.push(candidateArrow);
+                                    occupied.set(`${c1.x},${c1.y}`, nextId);
+                                    occupied.set(`${c2.x},${c2.y}`, nextId);
+                                    nextId++;
+                                    usedCells += 2;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    if (arrows.length > bestArrows.length) {
+                        bestArrows = arrows;
+                    }
+                    if (usedCells >= desiredCells) break;
+                }
+
+                if (!this.verifySolvable(bestArrows, gridW, gridH) || bestArrows.length === 0) {
+                    bestArrows = [
+                        { id: 1, cells: [{ x: 1, y: 2 }, { x: 2, y: 2 }, { x: 3, y: 2 }], dir: DIRS[3] },
+                        { id: 2, cells: [{ x: 2, y: 3 }, { x: 2, y: 1 }], dir: DIRS[0] }
+                    ];
+                }
+
+                return {
+                    level,
+                    gridW,
+                    gridH,
+                    arrows: bestArrows
+                };
+            }
+        }
+
+        // --- Go Arrow Main Game Engine ---
+        class GoArrowGame {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.wrapper = document.getElementById('canvas-wrapper');
+
+                // Load saved progress from localStorage
+                const savedCurrent = parseInt(localStorage.getItem('go_arrow_current') || '1', 10);
+                const savedUnlocked = parseInt(localStorage.getItem('go_arrow_highest') || '1', 10);
+
+                this.highestUnlocked = isNaN(savedUnlocked) || savedUnlocked < 1 ? 1 : savedUnlocked;
+                this.level = isNaN(savedCurrent) || savedCurrent < 1 ? 1 : Math.min(savedCurrent, this.highestUnlocked);
+                this.isInfinityMode = false;
+
+                this.maxHearts = 3;
+                this.hearts = 3;
+                this.gridW = 5;
+                this.gridH = 5;
+                this.initialArrows = [];
+                this.arrows = [];
+                this.moveHistory = [];
+                this.particles = [];
+                this.hintArrowId = null;
+                this.comboCount = 0;
+
+                this.cellSize = 48;
+                this.offsetX = 0;
+                this.offsetY = 0;
+
+                this.syncSoundIcon();
+                this.bindEvents();
+                this.startLevel(this.highestUnlocked, true, false);
+                this.openStartModal();
+
+                this.lastTime = performance.now();
+                requestAnimationFrame((t) => this.loop(t));
+            }
+
+            syncSoundIcon() {
+                document.getElementById('icon-sound-on').classList.toggle('hidden', !sfx.enabled);
+                document.getElementById('icon-sound-off').classList.toggle('hidden', sfx.enabled);
+            }
+
+            saveProgress() {
+                localStorage.setItem('go_arrow_current', String(this.level));
+                localStorage.setItem('go_arrow_highest', String(this.highestUnlocked));
+            }
+
+            openStartModal() {
+                this.renderLevelSelectorGrid();
+                document.getElementById('play-btn-level').textContent = this.highestUnlocked;
+                document.getElementById('modal-unlocked-stat').textContent = `Level ${this.highestUnlocked}`;
+                document.getElementById('modal-start').classList.remove('hidden');
+            }
+
+            closeStartModal() {
+                document.getElementById('modal-start').classList.add('hidden');
+            }
+
+            /**
+             * Dynamic Progressive Level List:
+             * - Minimum maxDisplay = 10
+             * - Always shows 3 levels ahead of highestUnlocked: maxDisplay = Math.max(10, highestUnlocked + 3)
+             *   e.g., reaching Level 9 reveals 11 & 12; reaching Level 11 reveals 13 & 14, expanding infinitely.
+             * - Followed by '...' and '∞' (Infinity random mode) at the end of the grid.
+             */
+            renderLevelSelectorGrid() {
+                const grid = document.getElementById('level-grid');
+                grid.innerHTML = '';
+
+                const maxDisplay = Math.max(10, this.highestUnlocked + 3);
+
+                for (let lvl = 1; lvl <= maxDisplay; lvl++) {
+                    const isUnlocked = lvl <= this.highestUnlocked;
+                    const isActive = !this.isInfinityMode && lvl === this.level;
+                    const isCompleted = lvl < this.highestUnlocked;
+
+                    const btn = document.createElement('button');
+                    btn.className = `btn-press relative h-12 rounded-xl font-extrabold text-sm flex flex-col items-center justify-center border transition-all ${
+                        isActive
+                            ? 'bg-[#102568] text-[#FDFBF3] border-[#102568] shadow-md'
+                            : isUnlocked
+                            ? 'bg-[#FDFBF3] hover:bg-[#F2EBD7] text-[#102568] border-[#C8BEA3]'
+                            : 'bg-[#F3EEE0]/65 text-[#94A3B8] border-[#E2DAC5] cursor-not-allowed'
+                    }`;
+
+                    if (!isUnlocked) {
+                        btn.disabled = true;
+                        btn.innerHTML = `
+                            <span class="text-xs">${lvl}</span>
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 mt-0.5 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                            </svg>
+                        `;
+                    } else {
+                        btn.innerHTML = `
+                            <span>${lvl}</span>
+                            ${isCompleted ? '<span class="w-1.5 h-1.5 rounded-full bg-[#1D4ED8] mt-0.5"></span>' : ''}
+                        `;
+                        btn.addEventListener('click', () => {
+                            sfx.playClick();
+                            this.closeStartModal();
+                            this.startLevel(lvl, true, false);
+                        });
+                    }
+                    grid.appendChild(btn);
+                }
+
+                // Dots (...) separator
+                const dotsCell = document.createElement('div');
+                dotsCell.className = 'h-12 rounded-xl flex items-center justify-center text-lg font-black tracking-widest text-[#64748B] select-none';
+                dotsCell.textContent = '•••';
+                grid.appendChild(dotsCell);
+
+                // Infinity (∞) Endless Random Mode Button
+                const infBtn = document.createElement('button');
+                infBtn.title = 'Infinity Mode (Random Endless Boards)';
+                infBtn.className = `btn-press h-12 rounded-xl font-extrabold flex flex-col items-center justify-center border transition-all ${
+                    this.isInfinityMode
+                        ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-md'
+                        : 'bg-[#1D4ED8]/10 hover:bg-[#1D4ED8]/20 text-[#1D4ED8] border-[#1D4ED8]/40'
+                }`;
+                infBtn.innerHTML = `
+                    <span class="text-xl leading-none">∞</span>
+                    <span class="text-[9px] font-bold uppercase tracking-wider mt-0.5">Endless</span>
+                `;
+                infBtn.addEventListener('click', () => {
+                    sfx.playClick();
+                    this.closeStartModal();
+                    this.startLevel(this.level, true, true);
+                });
+                grid.appendChild(infBtn);
+            }
+
+            bindEvents() {
+                window.addEventListener('resize', () => {
+                    drawRuledNotebookBackground();
+                    this.resizeCanvas();
+                });
+
+                this.canvas.addEventListener('pointerdown', (e) => {
+                    e.preventDefault();
+                    this.handleTap(e.clientX, e.clientY);
+                });
+
+                // Primary Play button resumes current highest unlocked level
+                document.getElementById('btn-play-main').addEventListener('click', () => {
+                    sfx.playClick();
+                    this.closeStartModal();
+                    this.startLevel(this.highestUnlocked, true, false);
+                });
+
+                document.getElementById('btn-open-levels').addEventListener('click', () => {
+                    sfx.playClick();
+                    this.openStartModal();
+                });
+
+                document.getElementById('btn-level-badge').addEventListener('click', () => {
+                    sfx.playClick();
+                    this.openStartModal();
+                });
+
+                document.getElementById('btn-win-levels').addEventListener('click', () => {
+                    document.getElementById('modal-win').classList.add('hidden');
+                    this.openStartModal();
+                });
+
+                document.getElementById('btn-lose-levels').addEventListener('click', () => {
+                    document.getElementById('modal-lose').classList.add('hidden');
+                    this.openStartModal();
+                });
+
+                document.getElementById('btn-restart').addEventListener('click', () => {
+                    this.resetCurrentLevel();
+                });
+
+                document.getElementById('btn-undo').addEventListener('click', () => {
+                    this.undoLastMove();
+                });
+
+                document.getElementById('btn-retry-level').addEventListener('click', () => {
+                    document.getElementById('modal-lose').classList.add('hidden');
+                    this.resetCurrentLevel();
+                });
+
+                document.getElementById('btn-next-level').addEventListener('click', () => {
+                    document.getElementById('modal-win').classList.add('hidden');
+                    if (this.isInfinityMode) {
+                        this.startLevel(this.level, true, true);
+                    } else {
+                        this.level++;
+                        if (this.level > this.highestUnlocked) {
+                            this.highestUnlocked = this.level;
+                        }
+                        this.saveProgress();
+                        this.startLevel(this.level, true, false);
+                    }
+                });
+
+                document.getElementById('btn-hint').addEventListener('click', () => {
+                    this.activateHint();
+                });
+
+                document.getElementById('btn-sound').addEventListener('click', () => {
+                    sfx.enabled = !sfx.enabled;
+                    localStorage.setItem('go_arrow_sound', sfx.enabled ? 'on' : 'off');
+                    this.syncSoundIcon();
+                    if (sfx.enabled) sfx.playClick();
+                });
+            }
+
+            startLevel(levelNum, generateNew = true, infinityMode = false) {
+                this.isInfinityMode = infinityMode;
+                if (!infinityMode) {
+                    this.level = levelNum;
+                    this.saveProgress();
+                }
+
+                this.hearts = this.maxHearts;
+                this.hintArrowId = null;
+                this.comboCount = 0;
+                this.moveHistory = [];
+                this.particles = [];
+
+                if (generateNew) {
+                    const puzzle = ArrowPuzzleGenerator.generate(levelNum, infinityMode);
+                    this.gridW = puzzle.gridW;
+                    this.gridH = puzzle.gridH;
+                    this.initialArrows = puzzle.arrows;
+                }
+
+                this.arrows = this.initialArrows.map((a, idx) => ({
+                    id: a.id,
+                    cells: a.cells.map(c => ({ ...c })),
+                    dir: { ...a.dir },
+                    state: 'IDLE',
+                    slideDistance: 0,
+                    bonkProgress: 0,
+                    maxBonkDist: 0,
+                    flashRed: 0,
+                    isRoyalAccent: (idx % 4 === 1)
+                }));
+
+                this.updateUI();
+                this.resizeCanvas();
+            }
+
+            resetCurrentLevel() {
+                sfx.playClick();
+                this.startLevel(this.level, false, this.isInfinityMode);
+            }
+
+            undoLastMove() {
+                if (this.moveHistory.length === 0 || this.hearts <= 0) return;
+                const lastId = this.moveHistory.pop();
+                const arrow = this.arrows.find(a => a.id === lastId);
+                if (arrow) {
+                    arrow.state = 'IDLE';
+                    arrow.slideDistance = 0;
+                    arrow.bonkProgress = 0;
+                    arrow.flashRed = 0;
+                    this.comboCount = 0;
+                    sfx.playClick();
+                    this.updateUI();
+                    this.showToast('Last arrow restored');
+                }
+            }
+
+            resizeCanvas() {
+                const rect = this.wrapper.getBoundingClientRect();
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                this.canvas.width = rect.width * dpr;
+                this.canvas.height = rect.height * dpr;
+                this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                const padding = 18;
+                const availW = rect.width - padding * 2;
+                const availH = rect.height - padding * 2;
+
+                this.cellSize = Math.floor(Math.min(availW / this.gridW, availH / this.gridH));
+                this.cellSize = Math.max(24, Math.min(this.cellSize, 66));
+
+                const boardW = this.cellSize * this.gridW;
+                const boardH = this.cellSize * this.gridH;
+                this.offsetX = Math.floor((rect.width - boardW) / 2);
+                this.offsetY = Math.floor((rect.height - boardH) / 2);
+            }
+
+            updateUI() {
+                const levelLabel = document.getElementById('level-label');
+                const levelDisplay = document.getElementById('level-display');
+                const nextLevelNum = document.getElementById('next-level-num');
+
+                if (this.isInfinityMode) {
+                    levelLabel.textContent = 'Mode';
+                    levelDisplay.textContent = '∞';
+                    nextLevelNum.textContent = '∞';
+                } else {
+                    levelLabel.textContent = 'Level';
+                    levelDisplay.textContent = this.level;
+                    nextLevelNum.textContent = this.level + 1;
+                }
+
+                const activeCount = this.arrows.filter(a => a.state !== 'DONE').length;
+                document.getElementById('arrows-left').textContent = `${activeCount} / ${this.arrows.length}`;
+
+                // Undo button state
+                document.getElementById('btn-undo').disabled = this.moveHistory.length === 0;
+
+                // Combo Streak Badge
+                const comboEl = document.getElementById('combo-badge');
+                if (this.comboCount >= 2) {
+                    comboEl.textContent = `${this.comboCount}x Combo!`;
+                    comboEl.classList.remove('opacity-0');
+                } else {
+                    comboEl.classList.add('opacity-0');
+                }
+
+                // 3 Hearts
+                const heartsEl = document.getElementById('hearts-container');
+                heartsEl.innerHTML = '';
+                for (let i = 0; i < this.maxHearts; i++) {
+                    const alive = i < this.hearts;
+                    const heartSpan = document.createElement('span');
+                    heartSpan.className = `inline-flex items-center justify-center transition-all duration-300 ${alive ? 'text-[#C83232] scale-100' : 'text-[#DCD4BE] scale-90'}`;
+                    heartSpan.innerHTML = `
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                        </svg>
+                    `;
+                    heartsEl.appendChild(heartSpan);
+                }
+            }
+
+            showToast(text) {
+                const toast = document.getElementById('toast-msg');
+                toast.textContent = text;
+                toast.classList.remove('opacity-0');
+                clearTimeout(this.toastTimer);
+                this.toastTimer = setTimeout(() => {
+                    toast.classList.add('opacity-0');
+                }, 1150);
+            }
+
+            spawnInkDroplets(gx, gy, color) {
+                const cx = this.offsetX + (gx + 0.5) * this.cellSize;
+                const cy = this.offsetY + (gy + 0.5) * this.cellSize;
+                for (let i = 0; i < 11; i++) {
+                    const angle = (Math.PI * 2 * i) / 11 + (Math.random() - 0.5) * 0.45;
+                    const speed = 45 + Math.random() * 90;
+                    this.particles.push({
+                        x: cx,
+                        y: cy,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        radius: 2 + Math.random() * 2.5,
+                        alpha: 1,
+                        color
+                    });
+                }
+            }
+
+            getOccupiedMap(excludeArrowId = null) {
+                const map = new Map();
+                for (const arrow of this.arrows) {
+                    if (arrow.state === 'DONE' || arrow.state === 'SLIDING') continue;
+                    if (arrow.id === excludeArrowId) continue;
+                    for (const c of arrow.cells) {
+                        map.set(`${c.x},${c.y}`, arrow.id);
+                    }
+                }
+                return map;
+            }
+
+            checkPathClearance(arrow) {
+                const occupied = this.getOccupiedMap(arrow.id);
+                const head = arrow.cells[arrow.cells.length - 1];
+                let cx = head.x + arrow.dir.dx;
+                let cy = head.y + arrow.dir.dy;
+                let freeSteps = 0;
+
+                while (cx >= 0 && cx < this.gridW && cy >= 0 && cy < this.gridH) {
+                    if (occupied.has(`${cx},${cy}`)) {
+                        return { clear: false, freeSteps };
+                    }
+                    freeSteps++;
+                    cx += arrow.dir.dx;
+                    cy += arrow.dir.dy;
+                }
+                return { clear: true, freeSteps };
+            }
+
+            activateHint() {
+                if (this.hearts <= 0) return;
+                for (const arrow of this.arrows) {
+                    if (arrow.state === 'IDLE') {
+                        const res = this.checkPathClearance(arrow);
+                        if (res.clear) {
+                            this.hintArrowId = arrow.id;
+                            sfx.playClick();
+                            this.showToast('Tap the glowing highlighted arrow!');
+                            return;
+                        }
+                    }
+                }
+            }
+
+            handleTap(clientX, clientY) {
+                if (this.hearts <= 0) return;
+                if (!document.getElementById('modal-start').classList.contains('hidden')) return;
+                if (!document.getElementById('modal-win').classList.contains('hidden')) return;
+
+                const rect = this.canvas.getBoundingClientRect();
+                const px = clientX - rect.left;
+                const py = clientY - rect.top;
+
+                const gx = Math.floor((px - this.offsetX) / this.cellSize);
+                const gy = Math.floor((py - this.offsetY) / this.cellSize);
+
+                if (gx < 0 || gx >= this.gridW || gy < 0 || gy >= this.gridH) return;
+
+                let tappedArrow = null;
+                for (const arrow of this.arrows) {
+                    if (arrow.state !== 'IDLE') continue;
+                    if (arrow.cells.some(c => c.x === gx && c.y === gy)) {
+                        tappedArrow = arrow;
+                        break;
+                    }
+                }
+
+                if (!tappedArrow) {
+                    let minDist = this.cellSize * 0.58;
+                    for (const arrow of this.arrows) {
+                        if (arrow.state !== 'IDLE') continue;
+                        for (const c of arrow.cells) {
+                            const cx = this.offsetX + (c.x + 0.5) * this.cellSize;
+                            const cy = this.offsetY + (c.y + 0.5) * this.cellSize;
+                            const dist = Math.hypot(px - cx, py - cy);
+                            if (dist < minDist) {
+                                minDist = dist;
+                                tappedArrow = arrow;
+                            }
+                        }
+                    }
+                }
+
+                if (!tappedArrow) return;
+
+                const clearance = this.checkPathClearance(tappedArrow);
+                if (clearance.clear) {
+                    tappedArrow.state = 'SLIDING';
+                    tappedArrow.slideDistance = 0;
+                    this.moveHistory.push(tappedArrow.id);
+
+                    const head = tappedArrow.cells[tappedArrow.cells.length - 1];
+                    this.spawnInkDroplets(head.x, head.y, '#102568');
+
+                    if (this.hintArrowId === tappedArrow.id) {
+                        this.hintArrowId = null;
+                    }
+                    sfx.playSwishPop(this.comboCount++);
+                    this.updateUI();
+                } else {
+                    tappedArrow.state = 'BONKING';
+                    tappedArrow.bonkProgress = 0;
+                    tappedArrow.maxBonkDist = clearance.freeSteps + 0.32;
+                    tappedArrow.flashRed = 1.0;
+                    this.comboCount = 0;
+
+                    const head = tappedArrow.cells[tappedArrow.cells.length - 1];
+                    this.spawnInkDroplets(head.x, head.y, '#C83232');
+
+                    this.hearts = Math.max(0, this.hearts - 1);
+                    sfx.playThud();
+                    this.updateUI();
+
+                    const heartsEl = document.getElementById('hearts-container');
+                    heartsEl.classList.remove('heart-shake');
+                    void heartsEl.offsetWidth;
+                    heartsEl.classList.add('heart-shake');
+
+                    if (this.hearts === 0) {
+                        setTimeout(() => {
+                            document.getElementById('modal-lose').classList.remove('hidden');
+                        }, 420);
+                    } else {
+                        this.showToast(`Path blocked! ${this.hearts} ${this.hearts === 1 ? 'heart' : 'hearts'} left`);
+                    }
+                }
+            }
+
+            getSlitheringPoints(arrow, shiftCells) {
+                const cs = this.cellSize;
+                const basePts = arrow.cells.map(c => ({
+                    x: this.offsetX + (c.x + 0.5) * cs,
+                    y: this.offsetY + (c.y + 0.5) * cs
+                }));
+
+                const head = basePts[basePts.length - 1];
+                const extDist = (Math.max(this.gridW, this.gridH) + arrow.cells.length + 4) * cs;
+                const trackPts = [
+                    ...basePts,
+                    {
+                        x: head.x + arrow.dir.dx * extDist,
+                        y: head.y + arrow.dir.dy * extDist
+                    }
+                ];
+
+                const cumDist = [0];
+                for (let i = 1; i < trackPts.length; i++) {
+                    const d = Math.hypot(trackPts[i].x - trackPts[i - 1].x, trackPts[i].y - trackPts[i - 1].y);
+                    cumDist.push(cumDist[i - 1] + d);
+                }
+
+                const shiftPx = shiftCells * cs;
+                const snakeLenPx = (arrow.cells.length - 1) * cs;
+                const startDist = shiftPx;
+                const endDist = shiftPx + snakeLenPx;
+
+                const sampleAt = (dist) => {
+                    if (dist <= 0) return { ...trackPts[0] };
+                    for (let i = 1; i < cumDist.length; i++) {
+                        if (dist <= cumDist[i]) {
+                            const segLen = cumDist[i] - cumDist[i - 1];
+                            const t = segLen === 0 ? 0 : (dist - cumDist[i - 1]) / segLen;
+                            return {
+                                x: trackPts[i - 1].x + (trackPts[i].x - trackPts[i - 1].x) * t,
+                                y: trackPts[i - 1].y + (trackPts[i].y - trackPts[i - 1].y) * t
+                            };
+                        }
+                    }
+                    return { ...trackPts[trackPts.length - 1] };
+                };
+
+                const result = [sampleAt(startDist)];
+                for (let i = 1; i < cumDist.length - 1; i++) {
+                    if (cumDist[i] > startDist + 0.5 && cumDist[i] < endDist - 0.5) {
+                        result.push({ ...trackPts[i] });
+                    }
+                }
+                result.push(sampleAt(endDist));
+                return result;
+            }
+
+            drawArrow(arrow, timeSec) {
+                if (arrow.state === 'DONE') return;
+
+                let shiftCells = 0;
+                if (arrow.state === 'SLIDING') {
+                    shiftCells = arrow.slideDistance;
+                } else if (arrow.state === 'BONKING') {
+                    const t = arrow.bonkProgress;
+                    const wave = Math.sin(t * Math.PI);
+                    shiftCells = wave * arrow.maxBonkDist;
+                }
+
+                const pts = this.getSlitheringPoints(arrow, shiftCells);
+                if (pts.length < 2) return;
+
+                const ctx = this.ctx;
+                const cs = this.cellSize;
+                const strokeW = Math.max(5, Math.round(cs * 0.22));
+                const headSize = Math.max(11, Math.round(cs * 0.44));
+
+                // Dark Blue Fountain Pen Ink (#102568) with subtle ink bleed shadow
+                let mainColor = '#102568';
+                let glowColor = 'rgba(16, 37, 104, 0.16)';
+                let glowBlur = 3;
+
+                if (arrow.flashRed > 0.05) {
+                    mainColor = '#C83232';
+                    glowColor = 'rgba(200, 50, 50, 0.35)';
+                    glowBlur = 8;
+                } else if (this.hintArrowId === arrow.id) {
+                    mainColor = '#0284C7';
+                    const pulse = 0.5 + 0.5 * Math.sin(timeSec * 6.5);
+                    glowColor = 'rgba(2, 132, 199, 0.65)';
+                    glowBlur = 10 + pulse * 10;
+                } else if (arrow.state === 'SLIDING' || arrow.isRoyalAccent) {
+                    mainColor = '#1D4ED8';
+                    glowColor = 'rgba(29, 78, 216, 0.22)';
+                }
+
+                ctx.save();
+                ctx.shadowColor = glowColor;
+                ctx.shadowBlur = glowBlur;
+                ctx.shadowOffsetY = 1;
+
+                ctx.strokeStyle = mainColor;
+                ctx.fillStyle = mainColor;
+                ctx.lineWidth = strokeW;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                const tip = pts[pts.length - 1];
+                const prev = pts[pts.length - 2];
+                const angle = Math.atan2(tip.y - prev.y, tip.x - prev.x);
+
+                const shaftEnd = {
+                    x: tip.x - Math.cos(angle) * (headSize * 0.55),
+                    y: tip.y - Math.sin(angle) * (headSize * 0.55)
+                };
+
+                ctx.beginPath();
+                ctx.moveTo(pts[0].x, pts[0].y);
+                for (let i = 1; i < pts.length - 1; i++) {
+                    ctx.lineTo(pts[i].x, pts[i].y);
+                }
+                ctx.lineTo(shaftEnd.x, shaftEnd.y);
+                ctx.stroke();
+
+                const tipExtend = {
+                    x: tip.x + Math.cos(angle) * (headSize * 0.35),
+                    y: tip.y + Math.sin(angle) * (headSize * 0.35)
+                };
+
+                ctx.beginPath();
+                ctx.moveTo(tipExtend.x, tipExtend.y);
+                ctx.lineTo(
+                    tipExtend.x - headSize * Math.cos(angle - Math.PI / 5.2),
+                    tipExtend.y - headSize * Math.sin(angle - Math.PI / 5.2)
+                );
+                ctx.lineTo(
+                    tipExtend.x - headSize * 0.78 * Math.cos(angle),
+                    tipExtend.y - headSize * 0.78 * Math.sin(angle)
+                );
+                ctx.lineTo(
+                    tipExtend.x - headSize * Math.cos(angle + Math.PI / 5.2),
+                    tipExtend.y - headSize * Math.sin(angle + Math.PI / 5.2)
+                );
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            update(dt, timeSec) {
+                let anySlidingJustFinished = false;
+
+                for (const arrow of this.arrows) {
+                    if (arrow.flashRed > 0) {
+                        arrow.flashRed = Math.max(0, arrow.flashRed - dt * 2.8);
+                    }
+
+                    if (arrow.state === 'SLIDING') {
+                        const speed = 18 + arrow.slideDistance * 6;
+                        arrow.slideDistance += speed * dt;
+                        const exitThreshold = Math.max(this.gridW, this.gridH) + arrow.cells.length + 3;
+                        if (arrow.slideDistance >= exitThreshold) {
+                            arrow.state = 'DONE';
+                            anySlidingJustFinished = true;
+                        }
+                    } else if (arrow.state === 'BONKING') {
+                        arrow.bonkProgress += dt * 3.8;
+                        if (arrow.bonkProgress >= 1) {
+                            arrow.bonkProgress = 0;
+                            arrow.state = 'IDLE';
+                        }
+                    }
+                }
+
+                // Update ink droplet particles
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    p.vx *= 0.92;
+                    p.vy *= 0.92;
+                    p.alpha -= dt * 2.6;
+                    if (p.alpha <= 0) {
+                        this.particles.splice(i, 1);
+                    }
+                }
+
+                if (anySlidingJustFinished) {
+                    const remaining = this.arrows.filter(a => a.state !== 'DONE').length;
+                    this.updateUI();
+                    if (remaining === 0) {
+                        if (!this.isInfinityMode && this.level + 1 > this.highestUnlocked) {
+                            this.highestUnlocked = this.level + 1;
+                            this.saveProgress();
+                        }
+                        sfx.playWin();
+                        setTimeout(() => {
+                            document.getElementById('modal-win').classList.remove('hidden');
+                        }, 180);
+                    }
+                }
+            }
+
+            render(timeSec) {
+                const rect = this.wrapper.getBoundingClientRect();
+                this.ctx.clearRect(0, 0, rect.width, rect.height);
+
+                // Subtle pencil-dot grid anchors on the notebook page
+                this.ctx.fillStyle = 'rgba(16, 37, 104, 0.22)';
+                for (let y = 0; y < this.gridH; y++) {
+                    for (let x = 0; x < this.gridW; x++) {
+                        const cx = this.offsetX + (x + 0.5) * this.cellSize;
+                        const cy = this.offsetY + (y + 0.5) * this.cellSize;
+                        this.ctx.beginPath();
+                        this.ctx.arc(cx, cy, 1.7, 0, Math.PI * 2);
+                        this.ctx.fill();
+                    }
+                }
+
+                const sorted = [...this.arrows].sort((a, b) => {
+                    const score = (item) => {
+                        if (item.state === 'SLIDING') return 3;
+                        if (item.state === 'BONKING') return 2;
+                        if (this.hintArrowId === item.id) return 1;
+                        return 0;
+                    };
+                    return score(a) - score(b);
+                });
+
+                for (const arrow of sorted) {
+                    this.drawArrow(arrow, timeSec);
+                }
+
+                // Draw ink droplet particles
+                for (const p of this.particles) {
+                    this.ctx.save();
+                    this.ctx.globalAlpha = Math.max(0, p.alpha);
+                    this.ctx.fillStyle = p.color;
+                    this.ctx.beginPath();
+                    this.ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    this.ctx.fill();
+                    this.ctx.restore();
+                }
+            }
+
+            loop(now) {
+                const dt = Math.min((now - this.lastTime) / 1000, 0.05);
+                this.lastTime = now;
+                const timeSec = now / 1000;
+
+                this.update(dt, timeSec);
+                this.render(timeSec);
+
+                requestAnimationFrame((t) => this.loop(t));
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            drawRuledNotebookBackground();
+            window.game = new GoArrowGame();
+        });
+    </script>
+</body>
+</html>
